@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `pyutils_generic.typecheck`: Support `type_exception` and `validator_exception` on a nested `Validators` class while preserving direct schema handlers and inheritance (#6).
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

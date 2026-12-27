@@ -341,6 +341,32 @@ Supports `validator_exception`, `type_exception`, and `missing_field_exception` 
 - Custom `validator_exception` handlers/callbacks receive `(field_name, value, validator_name, reason)` when `reason` is present, falling back to `(field_name, value, validator_name)` if the constructor/callback only accepts 3 arguments.
 - Custom exception classes that subclass `TypeError` are instantiated before raising so constructor-fallback handling does not swallow them.
 
+You can group `type_exception` and `validator_exception` in a nested `Validators` class.
+Keep field validators and `missing_field_exception` on the schema itself.
+
+```python
+from dataclasses import dataclass
+from pyutils_generic.typecheck import TypeCheck
+
+@dataclass(frozen=True)
+class Person(TypeCheck):
+    age: int
+    age_validator = staticmethod(lambda age: (age >= 0, "must be non-negative"))
+
+    class Validators:
+        @staticmethod
+        def type_exception(name, actual, expected):
+            return TypeError(f"{name} expects {expected.__name__}, got {actual.__name__}")
+
+        @staticmethod
+        def validator_exception(name, value, validator, reason=None):
+            return ValueError(f"{name} {reason}")
+```
+
+Each handler is resolved independently, starting with the most specific schema.
+On the same schema, `Validators` takes precedence over a direct attribute.
+A subclass can override either handler while inheriting the other.
+
 ### CoercedType
 
 Base class for defining custom type objects with coercion rules (`0.2.0` rejects `bool` as `int` during coercion validation).
