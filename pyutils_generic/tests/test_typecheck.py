@@ -274,6 +274,61 @@ class TestTypeCheckBuiltins(unittest.TestCase):
             Payload(even=4, tags=["a", 123])  # type: ignore[list-item]
 
 
+class TestNestedExceptionHandlers(unittest.TestCase):
+    """Resolve each handler independently, starting with the most specific schema."""
+
+    def test_nested_type_exception_takes_precedence(self):
+        @dataclasses.dataclass(frozen=True)
+        class Person(TypeCheck):
+            age: int
+            type_exception = ValueError
+
+            class Validators:
+                type_exception = LookupError
+
+        with self.assertRaises(LookupError) as ctx:
+            Person(age="bad")  # type: ignore[arg-type]
+
+        self.assertEqual(ctx.exception.args, ("age", str, int))
+
+    def test_nested_callback_receives_reason_and_keeps_flat_type_handler(self):
+        @dataclasses.dataclass(frozen=True)
+        class Person(TypeCheck):
+            age: int
+            age_validator = staticmethod(lambda age: (age >= 0, "negative age"))
+            type_exception = LookupError
+
+            class Validators:
+                @staticmethod
+                def validator_exception(name, value, validator, reason):
+                    return RuntimeError(name, value, validator, reason)
+
+        with self.assertRaises(RuntimeError) as ctx:
+            Person(age=-1)
+        self.assertEqual(ctx.exception.args, ("age", -1, "age_validator", "negative age"))
+        with self.assertRaises(LookupError):
+            Person(age="bad")  # type: ignore[arg-type]
+
+    def test_subclass_can_override_one_inherited_handler(self):
+        @dataclasses.dataclass(frozen=True)
+        class Parent(TypeCheck):
+            age: int
+            age_validator = staticmethod(lambda age: age >= 0)
+
+            class Validators:
+                type_exception = LookupError
+                validator_exception = RuntimeError
+
+        @dataclasses.dataclass(frozen=True)
+        class Child(Parent):
+            type_exception = KeyError
+
+        with self.assertRaises(KeyError):
+            Child(age="bad")  # type: ignore[arg-type]
+        with self.assertRaises(RuntimeError):
+            Child(age=-1)
+
+
 class TestTypeCheckValidators(unittest.TestCase):
     """Tests for the field `*_validator` mechanism."""
 
