@@ -88,6 +88,20 @@ def _normalize_validator_result(outcome: Any) -> tuple[bool, str | None]:
     return bool(outcome), None
 
 
+def _resolve_exception_handler(schema: type, name: str) -> Any:
+    """Prefer Validators over a direct handler on the same schema, then check bases."""
+    for base in schema.__mro__:
+        namespace = vars(base)
+        validators = namespace.get("Validators")
+        if isinstance(validators, type):
+            handler = getattr(validators, name, dataclasses.MISSING)
+            if handler is not dataclasses.MISSING:
+                return handler
+        if name in namespace:
+            break
+    return getattr(schema, name, None)
+
+
 def _raise_callback_or_exception(
     handler: Any,
     callback_args: tuple[Any, ...],
@@ -255,8 +269,8 @@ class TypeCheck(metaclass=_TypeCheckMeta):
 
         cls._schema_hints = schema_hints  # type: ignore[assignment]
         cls._schema_validators = tuple(validators)  # type: ignore[assignment]
-        cls._type_exception = getattr(cls, "type_exception", None)  # type: ignore[assignment]
-        cls._validator_exception = getattr(cls, "validator_exception", None)  # type: ignore[assignment]
+        cls._type_exception = _resolve_exception_handler(cls, "type_exception")  # type: ignore[assignment]
+        cls._validator_exception = _resolve_exception_handler(cls, "validator_exception")  # type: ignore[assignment]
         cls._missing_field_exception = getattr(cls, "missing_field_exception", None)  # type: ignore[assignment]
 
         base_cls = globals().get("TypeCheck")
